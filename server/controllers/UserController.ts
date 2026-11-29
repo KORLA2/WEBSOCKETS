@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { pool } from "../db/connect";
 import { uploadToCloudinary } from "../helpers/UploadToCloudinary";
+import { onlineUsers, presenceRooms } from "../src/types/OnlineUsers";
 
 export const GetAllUsers:RequestHandler=async(req,res)=>{
 try{
@@ -55,4 +56,71 @@ catch(err){
         error:err
     })
 }
+}
+
+export const GetAvailableMembers:RequestHandler=async(req,res)=>{
+try{
+    const {cid}=req.params;
+    console.log("Getting Available");
+  if(!req.user){
+    return res.status(401).json({
+        message:"Unauthorized You are not logged in"
+    })
+}
+    const {userId}=req.user;
+
+    const {rowCount,rows:members}=await pool.query<{uid:string}>(`select uid from conversationmembers where conversationid=$1 and
+        
+        exists(select 1 from conversationmembers where conversationid=$1 and uid=$2)
+        `,[cid,userId]);
+        if(!rowCount){
+            return res.status(403).json({
+                 message:"Unauthorized You are not member of the conversation"
+            })
+        }
+        const availableMembers = members
+                .filter(member => onlineUsers.has(member.uid))
+                .map(member => member.uid);
+
+        return res.status(200).json({
+            availableMembers
+        })
+
+}
+catch(err){
+return res.status(400).json({
+    messge:"Bad Request"
+})
+}
+
+}
+
+
+export const notifyPresenceChange=async(userId:string,online:boolean)=>{
+try{
+   console.log("Calling >>>>>>>")
+    const {rows:conversationIds}=await pool.query<{conversationid:string}>(`select conversationid from conversationmembers where uid=$1`,[userId]);
+    console.log("Triggered",conversationIds)
+const status=online?'online':'offline'
+ for(const cid of conversationIds){
+
+    const sockets=presenceRooms.get(cid.conversationid);
+        if(!sockets) continue;
+    for(const socket of sockets){
+           socket.send(JSON.stringify({
+            event:status,
+            userId,
+            cid:cid.conversationid,
+
+           })) 
+
+    }
+ }
+
+
+}
+catch(err){
+ throw err;
+}
+
 }

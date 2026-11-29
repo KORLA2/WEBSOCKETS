@@ -10,10 +10,11 @@ import cors from "cors"
 import { ConversationRouter } from '../routes/ConversationRoutes';
 import { MessageRouter } from '../routes/MessageRouter';
 import { userRouter } from '../routes/UserRoutes';
-import { onlineUsers } from './types/OnlineUsers';
+import { onlineUsers, presenceRooms } from './types/OnlineUsers';
 import { verifyToken } from '../controllers/token';
 import type { JwtPayload } from 'jsonwebtoken';
 import { getConversationMembers } from '../controllers/ConversationController';
+import { notifyPresenceChange } from '../controllers/UserController';
 const app = express();
 const server=http.createServer(app);
 const wss=new WebSocketServer({
@@ -31,8 +32,10 @@ const AuthWebSocket=(ws:WebSocket,req:http.IncomingMessage):string|JwtPayload=>{
 }
 
 
-wss.on('connection',(ws,req)=>{
-    console.log("Connected")
+wss.on('connection',async(ws,req)=>{
+    console.log("Connected");
+console.log("Websocket is ",ws)
+
     // Authenticating WebSocket 
 const decoded= AuthWebSocket(ws,req)
 
@@ -43,17 +46,47 @@ const decoded= AuthWebSocket(ws,req)
 
         const {userId}=decoded;
         let userSockets=onlineUsers.get(userId);
+        const becameOnline=!userSockets||userSockets.size===0;
+
         if(!userSockets){
         userSockets=new Set<WebSocket>();
         onlineUsers.set(userId,userSockets)
         }
-        userSockets.add(ws)
+        userSockets.add(ws);
+       if(becameOnline)
+         await notifyPresenceChange(userId,true);
+
+
         ws.on('message',async(data)=>{
+            
+            const {cid,event,type}=JSON.parse(data.toString())
+            let  sockets=presenceRooms.get(cid);
 
             try{
+                const {members,avatar:[img]}= await getConversationMembers(cid,userId);
+                if(!members) return ;
+                if(type=='subscribe_presence'){
+                    
+                    if(!sockets){
+                        sockets= new Set<WebSocket>();
+                        presenceRooms.set(cid,sockets);  
+                    }
+                    sockets.add(ws);
+                ws.presenceConversationId=cid;
+              }      
 
-             const {cid,event}=JSON.parse(data.toString())
-             const {members,avatar:[img]}= await getConversationMembers(cid,userId);
+            else if (type=='unsubscribe_presence'){
+
+                    sockets?.delete(ws);
+                    if(sockets?.size==0){
+                        presenceRooms.delete(cid);
+                    }
+                      if (ws.presenceConversationId === cid) {
+                            ws.presenceConversationId = undefined;
+                        }
+
+              }
+           else{
                 const image=img.image
                 console.log("Image is ", ) 
              for(const member of members){
@@ -71,6 +104,7 @@ const decoded= AuthWebSocket(ws,req)
                     }))  
                }
              }
+            }
 
             }
             catch(error){
@@ -79,13 +113,24 @@ const decoded= AuthWebSocket(ws,req)
                 
 
         })
-        console.log("MySOckets:",userSockets.size);
-        ws.on('close',()=>{
+        ws.on('close',async ()=>{
             console.log('closed')
-            userSockets?.delete(ws);
-            if(userSockets?.size===0){
+            if(userSockets)
+            userSockets.delete(ws);
+        const becameOffline=!userSockets||userSockets?.size===0;
+            if(becameOffline){
+                console.log("Becoming Offline")
                 onlineUsers.delete(userId);
+                 await notifyPresenceChange(userId,false);
             }
+            let  sockets=presenceRooms.get(ws.presenceConversationId);
+            if(!sockets) return ;
+           
+                    sockets?.delete(ws);
+                    if(sockets?.size==0){
+                        presenceRooms.delete(ws.presenceConversationId);
+                    }
+               ws.presenceConversationId = undefined;
    
         })
     

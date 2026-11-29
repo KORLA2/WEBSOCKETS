@@ -6,11 +6,13 @@ import Avatar from "../Avatar";
 import ProfileDrawer from "./ProfileDrawer";
 import useConversation from "../../hooks/useConversation";
 import { FiAlertTriangle } from "react-icons/fi";
-import {useMutation, useQueryClient} from "@tanstack/react-query";
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import { apiPrivate } from "../../api/api";
 import GroupAvatar from "./GroupAvatar";
 import { CurrentConversationProvider, useCurrentConversation } from "../../helpers/contexts/CurrentConversationContext";
 import { useGetMe } from "../../hooks/useGetMe";
+import { useAvailable } from "../../hooks/useAvailable";
+import { useWebSocketContext } from "../../helpers/contexts/WebSocketContext";
 type HeaderProps={
   OtherUser:ConversationListItem|undefined,
   type:boolean|undefined,
@@ -18,7 +20,9 @@ type HeaderProps={
 
 const Header = () => {
 const {conversationId}=useConversation();
-
+const {data:available}=useAvailable(conversationId);
+const {wsRef}=useWebSocketContext();
+const ws=wsRef.current;
 const {currentConversation}=useCurrentConversation();
 console.log("My Conversation specific is ",currentConversation)
 const [IsOpen,setIsOpen]=useState<boolean>(false);
@@ -41,6 +45,10 @@ if(isgroup){
   slicedFriends=membersWithMe.slice(0,3);
 }
 
+const availableMembers:string[]=available?.availableMembers;
+const Status=members&&availableMembers?.includes(members[0].id);
+console.log("Available Members:",available,availableMembers );
+console.log("Members:",members);
 
 const mutation=useMutation({mutationFn:async()=>{
   const res=await apiPrivate.delete("/conversations/delete/"+conversationId);
@@ -60,6 +68,32 @@ onError:(err)=>{
 }
 )
 
+useEffect(()=>{
+if(!ws||ws.readyState!==WebSocket.OPEN) return;
+queryClient.invalidateQueries({queryKey:["available",conversationId]})
+ws.send(JSON.stringify({
+
+  type:'subscribe_presence',
+  cid:conversationId,
+}))
+
+return ()=>{
+if(ws.readyState===WebSocket.OPEN){
+ws.send(JSON.stringify({
+  type:'unsubscribe_presence',
+  cid:conversationId,
+
+}))
+}
+
+
+}
+
+},[ws,conversationId])
+
+
+
+
 const handleDeleteConversation=async()=>{
     mutation.mutate(); 
 }
@@ -69,16 +103,16 @@ const handleDeleteConversation=async()=>{
       <Link to={`/conversations`} className=" lg:hidden block">
       <HiChevronLeft size={32} className="text-sky-500 cursor-pointer hover:text-gray-700 transition"/>
       </Link>
-      {isgroup?(groupimage?<Avatar image={groupimage}/>:<GroupAvatar slicedFriends={slicedFriends}/>):<Avatar image={members?.[0]?.image}/>}
+      {isgroup?(groupimage?<Avatar image={groupimage}/>:<GroupAvatar slicedFriends={slicedFriends}/>):<Avatar Status={Status}  image={members?.[0]?.image}/>}
       <div className="flex flex-col">
         <div>
         {title}
         </div>
         {!isgroup?<div className=" text-xs ">
-          Online
+          <p>{Status?'Online':'Offline'}</p>
         </div>:<div>{members?.length?members.length+1:""} members</div>}
       </div>
-      {  Typing&&user.userId!==Typing.userid&&<p> <Avatar image={Typing.image}/>Typing...</p>}
+      {  Typing&&user.userId!==Typing.userid&&<p> {isgroup&&<Avatar image={Typing.image}/>}Typing...</p>}
      </div>
   <HiEllipsisHorizontal onClick={()=>setIsOpen((prev)=>!prev)} size={32} className="text-rose-500 cursor-pointer hover:text-gray-700 transition"/>
     {

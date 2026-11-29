@@ -69,7 +69,7 @@ if(!members?.length) return;
               {
                 membersWithMe?.map((member)=> 
                 <div className="flex gap-2 p-3 items-center">
-                  <Avatar image={member.image}/>
+                  <Avatar Status={-1} image={member.image}/>
                   <p className="text-2xl">{member.isMe?"You": member.name}</p>
                 </div>
                 )

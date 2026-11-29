@@ -12,6 +12,7 @@ import { BsEye } from 'react-icons/bs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiPrivate } from '../../api/api';
 import { GoDownload } from 'react-icons/go';
+import { useAvailable } from '../../hooks/useAvailable';
 type MessageBoxProps={
   message:(Message&{
     sendername: string,
@@ -27,7 +28,11 @@ const [menuOpen,setMenuOpen]=useState<boolean>(false)
 
 const {id:cid}=currentConversation??{};
 const isMyMessage=message.isMine;
-const {id,senderName,senderAvatar,type,attachment,attachName}=message;
+const {data:available}=useAvailable(cid);
+const availableMembers:string[]=available?.availableMembers;
+
+const {id,senderName,senderAvatar,type,attachment,attachName,senderId}=message;
+const Status=availableMembers?.includes(senderId);
 const seenList=readStates.filter(user=>user.lastReadAt&& (new Date(message.createdAt).getTime()<=new Date(user.lastReadAt).getTime()))
 const container=` group  group-hover:cursor-pointer flex flex-col gap-2 w-full  p-2 ${isMyMessage?'items-end':''}`
 const avatar=`${isMyMessage?'order-2':''}`
@@ -211,7 +216,7 @@ return (
     <div className={`${body} group-hover:bg-gray-300/20 hover:cursor-pointer w-full`}>
         <div className="flex items-start  gap-2 ">
                <div className={avatar}>
-                  <Avatar image={senderAvatar}/>
+                  <Avatar Status={Status} image={senderAvatar}/>
                </div>
        <div className={`flex flex-col ${isMyMessage?'items-end':'items-start'}`}>      
       <div className={`${messages} `}>

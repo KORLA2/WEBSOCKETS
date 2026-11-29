@@ -21,6 +21,7 @@ const ConversationBox = ({
     const {body,isMine,createdAt,image}=lastMessage??{};
    unreadCount=Number(unreadCount);
    const {data}=useGetMe();
+
 const {user}=data??{}
 let  slicedFriends,membersWithMe;
   if(isgroup){
@@ -34,6 +35,7 @@ let  slicedFriends,membersWithMe;
   ]
   slicedFriends=membersWithMe.slice(0,3);
 }
+const Status=members?.[0].online;
   return (
     
     <div  onClick={()=>navigate(`/conversations/${id}`)} 
@@ -42,7 +44,7 @@ let  slicedFriends,membersWithMe;
     >
         {
           isgroup?(groupimage?<Avatar className="h-9 w-9"  image={groupimage}/>:<GroupAvatar slicedFriends={slicedFriends}/>):
-          <Avatar className="h-9 w-9"  image={image}/>}
+          <Avatar className="h-9 w-9" Status={Status} image={image}/>}
            <div className="min-w-0 flex-1">
                 <div className="flex justify-between items-center">
                 <p className="text-md font-medium text-gray-900">{title}</p>

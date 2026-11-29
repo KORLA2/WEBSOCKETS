@@ -62,6 +62,7 @@ useEffect(()=>{
 
    if(!user)return;
     const ws=new WebSocket("ws://localhost:4000");
+    console.log("Websocket is ",ws);
     wsRef.current=ws;
    ws.onopen=()=>{
       console.log("WebSocket Connected");
@@ -218,6 +219,85 @@ useEffect(()=>{
         case 'typing:stop':{
          queryClient.invalidateQueries({queryKey:["conv"]})
         }
+        break;
+
+        case 'online':{
+         console.log('Online event triggered');
+         queryClient.setQueryData(['conv'],(old)=>{
+
+            if(!old) return ;
+
+            return {
+               myconversations:old.myconversations.map(conv=>(
+                  {
+                     ...conv,
+                     members:conv.members.map(member=>
+                        member.id==data.userId
+                        ?{
+                           ...member,
+                           online:true
+                        } :member
+                     )
+                  }
+               ))
+            }
+
+         })
+
+
+          queryClient.setQueryData(['available',data.cid],(old)=>{
+            if(!old) return {
+               availableMembers:[data.userId]
+            } ;
+            if(old.availableMembers?.includes(data.userId)) return old;
+            return {
+               ...old,
+               availableMembers:[...old.availableMembers,data.userId]
+            }
+          })
+
+        }
+        break;
+        case 'offline':{
+         console.log('Offline Triggered');
+
+         queryClient.setQueryData(
+               ["conv"],
+               (old: any) => {
+                  if (!old) return old;
+
+                  return {
+                     myconversations:old.myconversations.map(conv=>({
+                          ...conv,
+                          members:conv.members.map(member=>member.id==data.userId
+                           ? {...member,online:false}:member
+                        ) 
+
+                     }))
+
+                  
+                  }
+                  
+                  
+               }
+            );
+
+
+          queryClient.setQueryData(['available',data.cid],(old)=>{
+            if(!old){
+               return {
+                  availableMembers:[]
+               }
+            };  
+            return {
+               ...old,
+               availableMembers:[...old.availableMembers.filter(id=>id!==data.userId)]
+            } 
+         })
+        }
+break;
+
+
        }  
 
    }

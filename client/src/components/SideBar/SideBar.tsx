@@ -79,7 +79,7 @@ mutation.mutate(data)
       </ul>
     </nav>
     <nav onClick={()=>setOpenSettings((prev)=>!prev)} className="flex flex-col items-center justify-center">
-        <Avatar  image={user?.image}/>
+        <Avatar Status={-1} image={user?.image}/>
     </nav>
     </div>
       {

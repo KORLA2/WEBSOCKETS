@@ -396,8 +396,21 @@ ORDER BY
   [userId]
 );
 
+
+
+const myconversations=rows.map(conv=>(
+ {
+   ...conv,
+    members:conv.members.map(member=>({
+        ...member,
+        online:onlineUsers.has(member.id)
+    }))
+ }
+
+))
+
         return res.status(200).json({
-            myconversations:rows
+            myconversations
         }
         )
    }
