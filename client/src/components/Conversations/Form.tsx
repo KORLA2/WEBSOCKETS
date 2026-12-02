@@ -62,7 +62,7 @@ const mutation=useMutation({
     const handleForm:SubmitHandler<FieldValues>=async(data:FieldValues)=>{
         const hasMessage=typeof data.message==="string"&&data.message.trim().length>0;
         const hasAttachment=data.attachment instanceof FileList && data.attachment.length > 0;
-        console.log(data.attachment[0]);
+      
         if(!hasMessage&&!hasAttachment){
           setError("message",{message:"Message or Attachment required"})
           return;

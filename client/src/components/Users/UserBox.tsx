@@ -5,11 +5,16 @@ import type { User } from '../../types/User';
 import { useMutation } from '@tanstack/react-query';
 import { apiPrivate } from '../../api/api';
 import { toast } from 'react-hot-toast';
+import { useAvailable } from '../../hooks/useAvailable';
 
 const UserBox = ({user}:{user:User}) => {
 
     const navigate=useNavigate();
-   const mutation=useMutation({
+ const {data:available}=useAvailable();
+const availableMembers:string[]=available?.availableMembers;
+const Status=availableMembers?.includes(user.id);
+
+    const mutation=useMutation({
         mutationFn:async()=>{
           const res=  await apiPrivate.post("/conversations/direct",{
             receiverId: user.id    
@@ -28,7 +33,7 @@ const UserBox = ({user}:{user:User}) => {
   return (
     <div onClick={()=>mutation.mutate()} className="w-full bg-white hover:bg-gray-300 
     flex items-center space-x-3 p-2 rounded-lg  transition-all transition-200 cursor-pointer">
-   <Avatar className="h-9 w-9" image={user.image}/>
+   <Avatar className="h-9 w-9" Status={Status} image={user.image}/>
    <div className="flex-1 min-w-0">
   <div className="focus:outline-none">
     <div className="flex justify-between items-center mb-1 ">

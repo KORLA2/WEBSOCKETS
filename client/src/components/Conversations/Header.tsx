@@ -13,6 +13,7 @@ import { CurrentConversationProvider, useCurrentConversation } from "../../helpe
 import { useGetMe } from "../../hooks/useGetMe";
 import { useAvailable } from "../../hooks/useAvailable";
 import { useWebSocketContext } from "../../helpers/contexts/WebSocketContext";
+import AllMembers from "../Users/AllMembers";
 type HeaderProps={
   OtherUser:ConversationListItem|undefined,
   type:boolean|undefined,
@@ -29,6 +30,7 @@ const [IsOpen,setIsOpen]=useState<boolean>(false);
 const [isdelete,setDelete]=useState<boolean>(false);
 const{title,members,groupimage,isgroup,Typing}=currentConversation??{};
 const navigate=useNavigate();
+const [addMembers,setAddMembers]=useState(false);
 const queryClient=useQueryClient();
 const {data}=useGetMe();
 const {user}=data
@@ -51,7 +53,13 @@ console.log("Available Members:",available,availableMembers );
 console.log("Members:",members);
 
 const mutation=useMutation({mutationFn:async()=>{
-  const res=await apiPrivate.delete("/conversations/delete/"+conversationId);
+  const res=await apiPrivate.delete("/conversations/delete/"+conversationId,
+ { 
+    data:{
+    type:"messages"
+  }
+}
+);
   return res.data;
 },
 onSuccess:(data)=>{
@@ -92,13 +100,19 @@ ws.send(JSON.stringify({
 },[ws,conversationId])
 
 
-
+console.log(membersWithMe)
 
 const handleDeleteConversation=async()=>{
     mutation.mutate(); 
 }
   return (
     <div className="bg-white w-full  lg:px-6 px-4 py-3 flex justify-between items-center border-b  shadow-sm">
+      {
+        addMembers&&(  <div className="absolute max-sm:w-full max-sm:h-full  w-md bg-white rounded-lg px-10 py-5 z-100 top-1/2 left-1/2 -translate-1/2">
+              <AllMembers membersWithMe={membersWithMe} close={()=>setAddMembers(false) }/>
+          </div>
+        )  
+    }
      <div className="flex gap-3 items-center">
       <Link to={`/conversations`} className=" lg:hidden block">
       <HiChevronLeft size={32} className="text-sky-500 cursor-pointer hover:text-gray-700 transition"/>
@@ -117,8 +131,8 @@ const handleDeleteConversation=async()=>{
   <HiEllipsisHorizontal onClick={()=>setIsOpen((prev)=>!prev)} size={32} className="text-rose-500 cursor-pointer hover:text-gray-700 transition"/>
     {
       IsOpen&&(
-        <div className="fixed backdrop-blur-2xl   bg-pink-500/30 right-0 bottom-0 top-0 z-1000  ">
-           <ProfileDrawer isGroup={isgroup}  setIsOpen={setIsOpen} setDelete={setDelete} slicedFriends={slicedFriends} membersWithMe={membersWithMe}/>
+        <div className="fixed  bg-neutral-300 right-0 bottom-0 top-0 z-500 flex flex-col  ">
+           <ProfileDrawer isGroup={isgroup} setAddMembers={()=>setAddMembers(true)}  setIsOpen={setIsOpen} setDelete={setDelete} slicedFriends={slicedFriends} membersWithMe={membersWithMe}/>
         </div>
       )
     }

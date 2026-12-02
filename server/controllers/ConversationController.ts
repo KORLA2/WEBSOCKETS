@@ -105,6 +105,36 @@ finally{
 }
 } 
 
+export const  EditConversation:RequestHandler=async(req,res)=>{
+  const client= await pool.connect();
+    try{
+   const {members,cid}=req.body;
+
+        const {rowCount}=await client.query(`select 1 from conversation where id =$1`,[cid]);
+            if(!rowCount){
+                res.status(400).json({
+                    message:"No Conversation Found"
+                })
+            }
+            await client.query('BEGIN');
+          await Promise.all(  members.map((member)=> 
+             client.query(`insert into conversationmembers(conversationid,uid) values($1,$2)`,[cid,member])
+                    )
+                )
+           await client.query('COMMIT')
+    return res.status(200).json({
+        "message":"Group created successfully.."
+    })     
+    }
+    catch(err){
+        await client.query('ROLLBACK')
+     console.log(err)
+return res.status(500).json({
+    "message": "Cannot Create Conversation",
+    error: err 
+})
+    }
+}
 
 export const getConversationById:RequestHandler = async (req,res) => {
     const {id}=req.params;
@@ -144,6 +174,27 @@ try{
         })
       }
 
+ const result= await pool.query(`
+  SELECT
+      cm.conv_deleted
+      AND NOT EXISTS (
+          SELECT 1
+          FROM messages m
+          WHERE m.cid = cm.conversationid
+          AND m.createdat > cm.deletedat
+      ) AS "conversationHidden"
+  FROM conversationmembers cm
+  WHERE cm.conversationid = $1
+  AND cm.uid = $2
+    `,[id,userId]);
+
+if(result.rows[0].conversationHidden){
+    return res.status(200).json({
+    conversationHidden: true,
+    messages: [],
+    readStates: []
+  });
+}
   const [messagesResult, readStatesResult] = await Promise.all([ pool.query(
         `
  WITH  mymessages AS( 
@@ -232,6 +283,7 @@ try{
     
     ])
     return res.status(200).json({
+      conversationHidden:false, 
       messages: messagesResult.rows,
       readStates: readStatesResult.rows,
     });
@@ -262,7 +314,8 @@ export const getAllMyConversations:RequestHandler=async(req,res)=>{
     SELECT
         cm.conversationid,
         cm.lastreadat,
-        cm.deletedat
+        cm.deletedat,
+        cm.conv_deleted
     FROM conversationmembers cm
 
     WHERE cm.uid = $1
@@ -302,9 +355,11 @@ latest_messages AS (
         u.name AS sender_name
 
     FROM messages m
-   
+     JOIN my_conversations mc
+        ON mc.conversationid = m.cid
     JOIN users u
         ON u.id = m.senderid
+        where ( mc.deletedat IS NULL or m.createdat> mc.deletedat )
     and not exists(
     select 1 from deletedmessages dm where dm.mid=m.id and dm.uid=$1 
     )
@@ -383,10 +438,12 @@ LEFT JOIN conversation_members cm
 
 LEFT JOIN latest_messages lm
     ON lm.cid = c.id
-    and lm.createdat> COALESCE(mc.deletedat,'1970-01-01'::timestamp)
+
 LEFT JOIN unread_counts uc
     ON uc.conversationid = c.id
-
+WHERE
+    mc.conv_deleted IS NOT TRUE
+    OR lm.id IS NOT NULL
 ORDER BY
     COALESCE(
         lm.createdat,
@@ -431,13 +488,24 @@ export const DeleteConversationById:RequestHandler=async(req,res)=>{
             })
         }
         const{id}=req.params;
-        
+        const {type}=req.body;
+        if(type=='messages'){
     const {rowCount}= await pool.query(`update conversationmembers set deletedAt=now() where conversationid =$1 and uid=$2`,[id,req.user.userId]);
+
        if(!rowCount){
           return res.status(404).json({
             message: "Conversation not found"
           })
        }
+    }
+    else if(type=='conversation'){
+        const {rowCount}=await pool.query(`update conversationmembers set deletedAt=now() , conv_deleted=true where conversationid =$1 and uid=$2`,[id,req.user.userId]);
+            if(!rowCount){
+          return res.status(404).json({
+            message: "Conversation not found"
+          })
+       }
+    }
        return res.status(200).json({
           message: "Conversation Deleted Successfully" 
        })

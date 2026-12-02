@@ -60,16 +60,27 @@ catch(err){
 
 export const GetAvailableMembers:RequestHandler=async(req,res)=>{
 try{
-    const {cid}=req.params;
-    console.log("Getting Available");
+    const {cid}=req.body??{};
+    console.log("Getting Available", cid);
   if(!req.user){
     return res.status(401).json({
         message:"Unauthorized You are not logged in"
     })
 }
+let members;
     const {userId}=req.user;
-
-    const {rowCount,rows:members}=await pool.query<{uid:string}>(`select uid from conversationmembers where conversationid=$1 and
+        if(!cid){
+           const {rowCount,rows}=  await pool.query(`select id from users`);
+           members=rows;
+           if(!rowCount){
+            return res.status(403).json({
+                 message:"No User  "
+            })
+        }
+    }
+ 
+    if(cid){
+    const {rowCount,rows}=await pool.query<{uid:string}>(`select uid from conversationmembers where conversationid=$1 and
         
         exists(select 1 from conversationmembers where conversationid=$1 and uid=$2)
         `,[cid,userId]);
@@ -78,8 +89,9 @@ try{
                  message:"Unauthorized You are not member of the conversation"
             })
         }
-        const availableMembers = members
-                .filter(member => onlineUsers.has(member.uid))
+        members=rows;
+    }
+        const availableMembers = members?.filter(member => onlineUsers.has(member.uid))
                 .map(member => member.uid);
 
         return res.status(200).json({
@@ -88,6 +100,7 @@ try{
 
 }
 catch(err){
+    console.log(err)
 return res.status(400).json({
     messge:"Bad Request"
 })

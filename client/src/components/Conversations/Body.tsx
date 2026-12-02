@@ -8,6 +8,7 @@ import useConversation from '../../hooks/useConversation';
 import axios from 'axios';
 import { useCurrentConversation } from '../../helpers/contexts/CurrentConversationContext';
 import { useMessages } from '../../hooks/useMessages';
+import { useNavigate } from 'react-router-dom';
 type ConversationProps={
   conversation:(Message&{
     sendername: string,
@@ -19,8 +20,9 @@ const Body = ({id}:{id:string}) => {
 
  const {conversationId}=useConversation();
  const bottomRef=useRef<HTMLDivElement>(null);
- const {data,isError,isLoading}=useMessages(id)
-
+ const {data,isError,isLoading,isSuccess}=useMessages(id)
+const navigate=useNavigate();
+console.log("Data is :",data)
  const {messages,readStates}=data;
  console.log(messages,readStates)
 const seenMsgId=messages.findLast(message=>message.isMine)?.id
@@ -45,6 +47,13 @@ const queryClient=useQueryClient();
   }
 
 })
+
+useEffect(() => {
+  if (isSuccess && data?.conversationHidden === true) {
+    navigate("/conversations", { replace: true });
+  }
+}, [isSuccess, data?.conversationHidden, navigate]);
+
 
 useEffect(()=>{
 

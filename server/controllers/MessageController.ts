@@ -62,7 +62,7 @@ export const CreateMessageController=async(req:Request,res:Response)=>{
     isMine:member.uid==senderId,
     senderAvatar:image,
     senderName:name,
-
+    senderId:userId
    }
    for(const socket of userSockets ){
 

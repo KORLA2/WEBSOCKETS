@@ -31,7 +31,6 @@ let  {data:users=[]}=useUsers();
      const res= await  apiPrivate.post("/conversations/creategroup",{
         members:memberIds,
         name:data.groupName,
-        isGroup:true
       })
       return res;
    },
@@ -51,7 +50,7 @@ let  {data:users=[]}=useUsers();
         mutation.mutate(data); 
    }
   return (
-    <div className="h-full w-full fixed  top-0 left-0 z-1000 bg-white/30">
+    <div className="h-full w-full fixed inset-0 z-1000 bg-white/30">
         <form onSubmit={handleSubmit(onSubmit)} className="absolute  top-1/2  bg-white  p-5 rounded-xl left-1/2 w-md max-sm:w-full  -translate-1/2 z-1000 " >
           <div className="space-y-12">
             <div className="pb-10 border-b border-gray-900/30">
