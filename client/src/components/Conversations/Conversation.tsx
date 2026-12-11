@@ -12,10 +12,8 @@ type Params={
 }
 
 const Conversation = ({id}: Params) => {
-  const {myconversations}=useConversation();
-
-  const conversation=myconversations?.find(conv=>conv.id===id)
-  const {isLoading,isError}=useMessages(id);
+  const {data, isLoading,isError}=useMessages(id);
+  const {conversation,messages,readStates,TypingUsers}=data??{};
   if(isLoading) 
     return <p>Loading....</p>
   if(isError){
@@ -31,7 +29,7 @@ const Conversation = ({id}: Params) => {
   return (
     <div  className="flex lg: h-full w-full bg-orange-200 ">
       <div className="h-full flex w-full flex-col">
-        <CurrentConversationProvider value={{currentConversation: conversation}}>
+        <CurrentConversationProvider value={{currentConversation: {messages,readStates,conversation,TypingUsers}}}>
           <Header/>
           <Body id={id} />
           <Form/>

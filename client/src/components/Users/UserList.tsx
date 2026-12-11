@@ -3,13 +3,15 @@ import UserBox from './UserBox';
 import { useUsers } from '../../hooks/useUsers';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
+import { useAvailable } from '../../hooks/useAvailable';
 
 
 const UserList = () => {
 let  {data:users=[],isLoading,isError}=useUsers();
 const userId=useSelector((state:RootState)=>state.authSlice.userId)
  users=users?.filter((user)=>user.id!==userId);
-
+ const {data:available}=useAvailable();
+const availableMembers:string[]=available?.availableMembers;
   return (
     <div className="fixed inset-y-0 lg:left-20 border-r bg-amber-400  border-gray-900 w-full lg:w-80 block left-0 pb-20 lg:pb-0   overflow-y-auto">
        <div className="px-5">
@@ -19,7 +21,7 @@ const userId=useSelector((state:RootState)=>state.authSlice.userId)
            {isError&&<p className="text-sm text-red-700">Unable to load users</p>}
             {
                 users.map((user)=>(
-                    <UserBox key={user.id} user={user}/>
+                    <UserBox Status={availableMembers?.includes(user.id)} key={user.id} user={user}/>
                 ))
             }
             </div>

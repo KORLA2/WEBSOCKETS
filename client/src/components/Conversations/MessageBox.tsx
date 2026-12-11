@@ -13,6 +13,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiPrivate } from '../../api/api';
 import { GoDownload } from 'react-icons/go';
 import { useAvailable } from '../../hooks/useAvailable';
+import useConversation from '../../hooks/useConversation';
 type MessageBoxProps={
   message:(Message&{
     sendername: string,
@@ -23,14 +24,13 @@ type MessageBoxProps={
 
 const MessageBox = ({message,isgroup,showSeen,readStates}:MessageBoxProps) => {
 const [menuOpen,setMenuOpen]=useState<boolean>(false)
-  const {currentConversation}=useCurrentConversation();
   const availableEmojis= ["👍","👎" ,"❤️", "😂", "😮", "😢", "👏"];
+  const {conversationId}=useConversation();
 
-const {id:cid}=currentConversation??{};
 const isMyMessage=message.isMine;
-const {data:available}=useAvailable(cid);
+const {data:available}=useAvailable();
 const availableMembers:string[]=available?.availableMembers;
-
+console.log('Available Members:',available,availableMembers );
 const {id,senderName,senderAvatar,type,attachment,attachName,senderId}=message;
 const Status=availableMembers?.includes(senderId);
 const seenList=readStates.filter(user=>user.lastReadAt&& (new Date(message.createdAt).getTime()<=new Date(user.lastReadAt).getTime()))
@@ -82,7 +82,7 @@ const reactionmutation=useMutation({
 
     const res=await apiPrivate.post("/message/addreaction",{
       mid:id,
-      cid,
+      cid:conversationId,
       emoji
     });
     return res.data;
@@ -274,10 +274,10 @@ return (
         </p>
     
       </div>
-      <div className={`flex gap-2 items-center  mt-1 max-sm:grid grid-cols-4 max-sm:gap-2 ${isMyMessage?'justify-start':'justify-end'}`}>
+      <div className={`flex gap-2 items-center  mt-1 flex-wrap max-w-64   ${isMyMessage ? 'justify-end' : 'justify-start'} `}>
 
      {
-       message?.reactions?.map((reaction)=>(<button key={reaction.emoji} className="text-xl rounded-lg  bg-gray-200 cursor-pointer" >
+       message?.reactions?.map((reaction)=>(<button key={reaction.emoji} className={`rounded-full  px-2 py-0.5  bg-gray-200 cursor-pointer  border ${reaction.reactedByMe?'border-blue-500':'border-transparent'}`} >
           {reaction.emoji} {reaction.count}
         </button>))
      }

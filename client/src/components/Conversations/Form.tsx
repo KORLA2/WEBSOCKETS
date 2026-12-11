@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { useForm, type FieldValues, type SubmitHandler } from 'react-hook-form';
 import useConversation from '../../hooks/useConversation';
 import { HiMusicalNote, HiPaperAirplane, HiPhoto } from 'react-icons/hi2';
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { apiPrivate } from '../../api/api';
 import MessageInput from './MessageInput';
 import { IoIosAttach } from 'react-icons/io';
@@ -12,7 +12,9 @@ import { IoDocumentSharp } from 'react-icons/io5';
 const Form = () => {
 const {conversationId}=useConversation();
 const [isAttachCicked,setIsAttachClicked]=useState(false);
-console.log(isAttachCicked)
+console.log(isAttachCicked);
+const queryclient=useQueryClient();
+
     const [fileInputKey,setFileInputKey]=React.useState(0);
     const {register, setValue, handleSubmit,watch,resetField,formState:{errors},setError}=useForm<FieldValues>({
         defaultValues:{
@@ -47,7 +49,8 @@ const mutation=useMutation({
         setValue("message","")
         resetField("attachment")
         setIsAttachClicked(false);
-        setFileInputKey((key)=>key+1)
+        setFileInputKey((key)=>key+1);
+        queryclient.invalidateQueries({queryKey:['conv']});
    
     },
     onError:(err)=>{

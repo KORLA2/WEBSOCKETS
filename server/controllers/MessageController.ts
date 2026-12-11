@@ -133,6 +133,7 @@ export const AddReactionController:RequestHandler=async(req,res)=>{
   try{
        const {mid,cid,emoji}=req.body;
         if(!mid||!cid||!emoji||!req.user){
+          console.log("Missing Parameters",mid,cid,emoji,req.user)
           return res.status(400).json({
             message:"Message ID, Conversation ID, Emoji and User ID required"
           })

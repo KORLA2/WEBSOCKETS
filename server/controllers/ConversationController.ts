@@ -174,28 +174,8 @@ try{
         })
       }
 
- const result= await pool.query(`
-  SELECT
-      cm.conv_deleted
-      AND NOT EXISTS (
-          SELECT 1
-          FROM messages m
-          WHERE m.cid = cm.conversationid
-          AND m.createdat > cm.deletedat
-      ) AS "conversationHidden"
-  FROM conversationmembers cm
-  WHERE cm.conversationid = $1
-  AND cm.uid = $2
-    `,[id,userId]);
 
-if(result.rows[0].conversationHidden){
-    return res.status(200).json({
-    conversationHidden: true,
-    messages: [],
-    readStates: []
-  });
-}
-  const [messagesResult, readStatesResult] = await Promise.all([ pool.query(
+  const [messagesResult, readStatesResult, conversationResult] = await Promise.all([ pool.query(
         `
  WITH  mymessages AS( 
            SELECT
@@ -279,13 +259,51 @@ if(result.rows[0].conversationHidden){
           AND cm.uid <> $2
         `,
         [id, userId]
-       )    
+       ) ,
+       pool.query(
+  `
+  SELECT
+    cm.conversationid,
+    c.isgroup,
+    c.image,
+    COALESCE(c.name, MAX(u.name)) AS title,
+    c.createdat as "createdAt",    
+    JSONB_AGG(
+      JSONB_BUILD_OBJECT(
+        'id', u.id,
+        'name', u.name,
+        'image', u.image,
+        'email', u.email
+      )
+    ) AS members
+
+  FROM conversationmembers cm
+
+  JOIN users u
+    ON cm.uid = u.id
+
+  JOIN conversation c
+    ON c.id = cm.conversationid
+
+  WHERE cm.conversationid = $1
+    AND cm.uid <> $2
+
+  GROUP BY
+    cm.conversationid,
+    c.id,
+    c.isgroup,
+    c.image,
+    c.name
+  `,
+  [id, userId]
+)
     
     ])
     return res.status(200).json({
-      conversationHidden:false, 
+      
       messages: messagesResult.rows,
       readStates: readStatesResult.rows,
+      conversation:conversationResult.rows[0]
     });
 }
 catch(err){

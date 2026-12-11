@@ -69,7 +69,7 @@ try{
 }
 let members;
     const {userId}=req.user;
-        if(!cid){
+       
            const {rowCount,rows}=  await pool.query(`select id from users`);
            members=rows;
            if(!rowCount){
@@ -77,23 +77,9 @@ let members;
                  message:"No User  "
             })
         }
-    }
- 
-    if(cid){
-    const {rowCount,rows}=await pool.query<{uid:string}>(`select uid from conversationmembers where conversationid=$1 and
-        
-        exists(select 1 from conversationmembers where conversationid=$1 and uid=$2)
-        `,[cid,userId]);
-        if(!rowCount){
-            return res.status(403).json({
-                 message:"Unauthorized You are not member of the conversation"
-            })
-        }
-        members=rows;
-    }
-        const availableMembers = members?.filter(member => onlineUsers.has(member.uid))
-                .map(member => member.uid);
+    
 
+    const availableMembers = members?.filter(member => onlineUsers.has(member.id)).map(member => member.id);
         return res.status(200).json({
             availableMembers
         })
@@ -112,25 +98,29 @@ return res.status(400).json({
 export const notifyPresenceChange=async(userId:string,online:boolean)=>{
 try{
    console.log("Calling >>>>>>>")
-    const {rows:conversationIds}=await pool.query<{conversationid:string}>(`select conversationid from conversationmembers where uid=$1`,[userId]);
-    console.log("Triggered",conversationIds)
-const status=online?'online':'offline'
- for(const cid of conversationIds){
+    const {rows,rowCount}=await pool.query(`select distinct(cm2.uid)  from conversationmembers cm1 join conversationmembers cm2 on cm1.conversationid=cm2.conversationid where cm1.uid=$1`,[userId])
+  if(!rowCount){
+    console.log("No members found for userId:",userId)
+    throw new Error("No members found for userId:"+userId);
+  }
 
-    const sockets=presenceRooms.get(cid.conversationid);
-        if(!sockets) continue;
+  const availableMembers=rows.filter(row=>onlineUsers.has(row.uid)).map(row=>row.uid);
+  console.log("Available Members for userId:",userId,availableMembers);
+  for(const mid of availableMembers){
+    const sockets= onlineUsers.get(mid);
+    if(!sockets) continue;
+    console.log("Notifying presence change to memberId:",mid.uid,"Online:",online);
     for(const socket of sockets){
-           socket.send(JSON.stringify({
-            event:status,
-            userId,
-            cid:cid.conversationid,
-
-           })) 
-
+        if(socket.readyState===WebSocket.OPEN){
+            socket.send(JSON.stringify({
+                event:'presence_change',
+                userId,
+                online
+            }))
+        }
     }
- }
 
-
+}
 }
 catch(err){
  throw err;

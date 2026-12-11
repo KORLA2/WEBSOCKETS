@@ -72,6 +72,7 @@ let  slicedFriends,membersWithMe;
   slicedFriends=membersWithMe.slice(0,3);
 }
 const Status=members?.[0].online;
+const friendImage=members?.[0].image;
   return (
     
     <div  onClick={()=>navigate(`/conversations/${id}`)}  
@@ -80,7 +81,7 @@ const Status=members?.[0].online;
     >
         {
           isgroup?(groupimage?<Avatar className="h-9 w-9"  image={groupimage}/>:<GroupAvatar slicedFriends={slicedFriends}/>):
-          <Avatar className="h-9 w-9" Status={Status} image={image}/>}
+          <Avatar className="h-9 w-9" Status={Status} image={friendImage}/>}
            <div className="min-w-0 flex-1">
                 <div className="flex justify-between items-center">
                 <p className="text-md font-medium text-gray-900">{title}</p>

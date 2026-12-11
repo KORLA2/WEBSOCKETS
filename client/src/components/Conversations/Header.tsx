@@ -21,14 +21,16 @@ type HeaderProps={
 
 const Header = () => {
 const {conversationId}=useConversation();
-const {data:available}=useAvailable(conversationId);
+const {data:available}=useAvailable();
 const {wsRef}=useWebSocketContext();
 const ws=wsRef.current;
 const {currentConversation}=useCurrentConversation();
 console.log("My Conversation specific is ",currentConversation)
 const [IsOpen,setIsOpen]=useState<boolean>(false);
 const [isdelete,setDelete]=useState<boolean>(false);
-const{title,members,groupimage,isgroup,Typing}=currentConversation??{};
+// const{title,members,groupimage,isgroup,Typing}=currentConversation??{};
+const{conversation:{title,members,image:groupimage,isgroup},TypingUsers}=currentConversation??{};
+
 const navigate=useNavigate();
 const [addMembers,setAddMembers]=useState(false);
 const queryClient=useQueryClient();
@@ -100,7 +102,7 @@ ws.send(JSON.stringify({
 },[ws,conversationId])
 
 
-console.log(membersWithMe)
+console.log(IsOpen,"Is Open");
 
 const handleDeleteConversation=async()=>{
     mutation.mutate(); 
@@ -126,9 +128,19 @@ const handleDeleteConversation=async()=>{
           <p>{Status?'Online':'Offline'}</p>
         </div>:<div>{members?.length?members.length+1:""} members</div>}
       </div>
-      {  Typing&&user.userId!==Typing.userid&&<p> {isgroup&&<Avatar image={Typing.image}/>}Typing...</p>}
+      {  TypingUsers?.length>0&&(
+
+        <div className="text-xs text-gray-500 flex items-center gap-2"> 
+      {
+        isgroup&&TypingUsers.map((usr)=>(<Avatar Status={-1} className="w-6 h-6" key={usr.userid} image={usr.img}/>))
+        
+      } 
+      Typing... 
+      </div>
+    )
+        }
      </div>
-  <HiEllipsisHorizontal onClick={()=>setIsOpen((prev)=>!prev)} size={32} className="text-rose-500 cursor-pointer hover:text-gray-700 transition"/>
+  <HiEllipsisHorizontal onClick={()=>setIsOpen(true)} size={32} className="text-rose-500 cursor-pointer hover:text-gray-700 transition"/>
     {
       IsOpen&&(
         <div className="fixed  bg-neutral-300 right-0 bottom-0 top-0 z-500 flex flex-col  ">

@@ -121,7 +121,7 @@ const decoded= AuthWebSocket(ws,req)
             if(becameOffline){
                 console.log("Becoming Offline")
                 onlineUsers.delete(userId);
-                 await notifyPresenceChange(userId,false);
+                await notifyPresenceChange(userId,false);
             }
             let  sockets=presenceRooms.get(ws.presenceConversationId);
             if(!sockets) return ;

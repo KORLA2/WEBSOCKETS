@@ -18,13 +18,14 @@ import { useGetMe } from './hooks/useGetMe';
 import store from '../store/store';
 import { setWebSocket } from '../store/slices/wsSlice';
 import { WebSocketContextProvider } from './helpers/contexts/WebSocketContext';
+import { FaOldRepublic } from 'react-icons/fa';
 type ConversationData = {
   messages: Message[];
 };
 
 
 const changeReactionCount=(reactions,emoji,amount)=>{
-   let existingReaction=reactions.find(reaction=>reaction.emoji==emoji);
+   const existingReaction=reactions.find(reaction=>reaction.emoji==emoji);
 
     if(!existingReaction&&amount>0){
       return [
@@ -200,29 +201,30 @@ useEffect(()=>{
         break;
 
         case 'typing:start':{
-         console.log("Typing")
-           queryClient.setQueryData(["conv"],(old)=>{
+         console.log("Typing");
+           queryClient.setQueryData(["conversation",data.cid],(old)=>{
                if(!old) return;
                return {
-                 myconversations:old.myconversations.map((conv)=>conv.id==data.cid?
-                 {...conv,
-                  Typing:{
-                     userid:data.userId,
-                     image:data.image,
-                  } 
-                 }
-                 :conv)
+                     ...old,
+                     TypingUsers:[...old.TypingUsers??[],{userid:data.userId,img:data.image}]
                }
            })
         }
         break;
         case 'typing:stop':{
-         queryClient.invalidateQueries({queryKey:["conv"]})
+         console.log("Typing stopped");
+             queryClient.setQueryData(["conversation",data.cid],(old)=>{
+                  if(!old) return;
+                  return{
+                     ...old,
+                     TypingUsers:old.TypingUsers?.filter(typing=>typing.userid!==data.userId)
+                  }
+             })
         }
         break;
 
-        case 'online':{
-         console.log('Online event triggered');
+        case 'presence_change':{
+         console.log('Presence change event triggered');
          queryClient.setQueryData(['conv'],(old)=>{
 
             if(!old) return ;
@@ -235,7 +237,7 @@ useEffect(()=>{
                         member.id==data.userId
                         ?{
                            ...member,
-                           online:true
+                           online:data.online
                         } :member
                      )
                   }
@@ -244,71 +246,44 @@ useEffect(()=>{
 
          })
 
+queryClient.setQueryData(["available"], (old) => {
+  if (!old) {
+    return {
+      availableMembers: data.online ? [data.userId] : [],
+    };
+  }
 
-          queryClient.setQueryData(['available',data.cid],(old)=>{
-            if(!old) return {
-               availableMembers:[data.userId]
-            } ;
-            if(old.availableMembers?.includes(data.userId)) return old;
-            return {
-               ...old,
-               availableMembers:[...old.availableMembers,data.userId]
-            }
-          })
-
+  return data.online
+    ? old.availableMembers.includes(data.userId)
+      ? old
+      : {
+          ...old,
+          availableMembers: [...old.availableMembers, data.userId],
         }
-        break;
-        case 'offline':{
-         console.log('Offline Triggered');
-
-         queryClient.setQueryData(
-               ["conv"],
-               (old: any) => {
-                  if (!old) return old;
-
-                  return {
-                     myconversations:old.myconversations.map(conv=>({
-                          ...conv,
-                          members:conv.members.map(member=>member.id==data.userId
-                           ? {...member,online:false}:member
-                        ) 
-
-                     }))
-
-                  
-                  }
-                  
-                  
-               }
-            );
+    : {
+        ...old,
+        availableMembers: old.availableMembers.filter(
+          (uid) => uid !== data.userId
+        ),
+      };
+});
+      
 
 
-          queryClient.setQueryData(['available',data.cid],(old)=>{
-            if(!old){
-               return {
-                  availableMembers:[]
-               }
-            };  
-            return {
-               ...old,
-               availableMembers:[...old.availableMembers.filter(id=>id!==data.userId)]
-            } 
-         })
-        }
 break;
 
-
+        }
        }  
 
-   }
+   };
 
  
 return ()=>{
  ws.close();
  wsRef.current=null;
-}
+};
 
-},[user])
+},[user]);
 
 
 if(isLoading) return <p>App Loading....</p>

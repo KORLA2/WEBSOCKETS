@@ -7,12 +7,10 @@ import { apiPrivate } from '../../api/api';
 import { toast } from 'react-hot-toast';
 import { useAvailable } from '../../hooks/useAvailable';
 
-const UserBox = ({user}:{user:User}) => {
+const UserBox = ({user,Status}:{user:User,Status:boolean}) => {
 
     const navigate=useNavigate();
- const {data:available}=useAvailable();
-const availableMembers:string[]=available?.availableMembers;
-const Status=availableMembers?.includes(user.id);
+
 
     const mutation=useMutation({
         mutationFn:async()=>{

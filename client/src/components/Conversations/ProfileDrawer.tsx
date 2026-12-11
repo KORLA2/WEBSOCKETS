@@ -18,11 +18,12 @@ type  ProfileDrawerProps={
 
 const ProfileDrawer = ({setIsOpen,setDelete,setAddMembers,slicedFriends,membersWithMe}:ProfileDrawerProps) => {
 const {currentConversation}=useCurrentConversation();
-const {members,groupimage,isgroup,title,updatedAt,id}=currentConversation??{};
+// const {members,groupimage,isgroup,title,updatedAt,id}=currentConversation??{};
+const{conversation:{title,members,image:groupimage,isgroup,conversationid:id,createdAt}}=currentConversation??{};
 const {data:available}=useAvailable(id);
 const availableMembers:string[]=available?.availableMembers;
 const Status=members&&availableMembers?.includes(members[0].id);
-console.log("Status is",Status)
+console.log("Iam Called")
 if(!members?.length) return; 
   return (
     <div className="sm:w-sm max-sm:w-screen flex flex-col flex-1 min-h-0">
@@ -57,7 +58,7 @@ if(!members?.length) return;
             <div className="flex  gap-2 max-sm:flex-col">
                 <p className="text-xl text-neutral-700">Joined On:</p>
                 <p className="text-xl max-sm:text-sm text-neutral-900">{
-                updatedAt ? new Date(updatedAt).toLocaleDateString("en-US",{
+                createdAt ? new Date(createdAt).toLocaleDateString("en-US",{
                         month:'short',
                         day:'numeric',
                         year:'numeric'
