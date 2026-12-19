@@ -33,7 +33,7 @@ const availableMembers:string[]=available?.availableMembers;
 console.log('Available Members:',available,availableMembers );
 const {id,senderName,senderAvatar,type,attachment,attachName,senderId}=message;
 const Status=availableMembers?.includes(senderId);
-const seenList=readStates.filter(user=>user.lastReadAt&& (new Date(message.createdAt).getTime()<=new Date(user.lastReadAt).getTime()))
+const seenList=readStates?.filter(user=>user.lastReadAt&& (new Date(message.createdAt).getTime()<=new Date(user.lastReadAt).getTime()))
 const container=` group  group-hover:cursor-pointer flex flex-col gap-2 w-full  p-2 ${isMyMessage?'items-end':''}`
 const avatar=`${isMyMessage?'order-2':''}`
 const body=`flex flex-col rounded-lg   ${isMyMessage?'items-end':''}`
@@ -57,14 +57,19 @@ const queryClient=useQueryClient();
   onSuccess:(data)=>{
     console.log("Message Deleted Successfully",data)
 // updating cache after deleting message
-  queryClient.setQueryData(['conversation',message.conversationId], (old:any) => {
+  queryClient.setQueryData(['messages',message.conversationId], (old:any) => {
       if(!old){
         return old;
       }
       return {
         ...old,
-        messages: old.messages.filter((msg:any) => msg.id !== message.id),
-      }
+          pages:old.pages.map((page)=>{
+            return {
+              ...page,
+              messages:page.messages.filter((msg:any) => msg.id !== message.id)
+            }
+          })
+        }
 
   })
 queryClient.invalidateQueries({queryKey:['conv']});
@@ -293,7 +298,7 @@ return (
       !isgroup&&showSeen&&<div >
          <div className="flex items-center gap-2"> 
           {
-             seenList.length?<><p>Seen</p> <BsEye size={20}/></>:<><p>Sent</p> <TiTick size={30}/></>
+             seenList?.length?<><p>Seen</p> <BsEye size={20}/></>:<><p>Sent</p> <TiTick size={30}/></>
           }
         
       </div>      

@@ -8,6 +8,7 @@ import { useUsers } from '../../hooks/useUsers';
 import Select from './Select';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store/store';
+import toast from 'react-hot-toast';
 
 const GroupChat = ({ close }: { close: () => void }) => {
   const [isLoading,setIsLoading]=useState<boolean>(false);
@@ -47,10 +48,11 @@ let  {data:users=[]}=useUsers();
    const onSubmit=async(data:FieldValues)=>{
     console.log(data,members)
       if(members.length>=2)
-        mutation.mutate(data); 
+        mutation.mutate(data);
+      else toast.error("Please select at least 2 members to create a group chat") 
    }
   return (
-    <div className="h-full w-full fixed inset-0 z-1000 bg-white/30">
+    <div className="h-full w-full fixed inset-0 z-1000 ">
         <form onSubmit={handleSubmit(onSubmit)} className="absolute  top-1/2  bg-white  p-5 rounded-xl left-1/2 w-md max-sm:w-full  -translate-1/2 z-1000 " >
           <div className="space-y-12">
             <div className="pb-10 border-b border-gray-900/30">

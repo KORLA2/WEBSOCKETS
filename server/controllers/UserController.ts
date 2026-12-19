@@ -61,7 +61,6 @@ catch(err){
 export const GetAvailableMembers:RequestHandler=async(req,res)=>{
 try{
     const {cid}=req.body??{};
-    console.log("Getting Available", cid);
   if(!req.user){
     return res.status(401).json({
         message:"Unauthorized You are not logged in"
@@ -78,8 +77,8 @@ let members;
             })
         }
     
-
-    const availableMembers = members?.filter(member => onlineUsers.has(member.id)).map(member => member.id);
+        const availableMembers = members?.filter(member => onlineUsers.has(member.id)).map(member => member.id);
+        console.log("Available Members for conversationId:",cid,availableMembers);
         return res.status(200).json({
             availableMembers
         })
@@ -97,19 +96,15 @@ return res.status(400).json({
 
 export const notifyPresenceChange=async(userId:string,online:boolean)=>{
 try{
-   console.log("Calling >>>>>>>")
     const {rows,rowCount}=await pool.query(`select distinct(cm2.uid)  from conversationmembers cm1 join conversationmembers cm2 on cm1.conversationid=cm2.conversationid where cm1.uid=$1`,[userId])
   if(!rowCount){
-    console.log("No members found for userId:",userId)
     throw new Error("No members found for userId:"+userId);
   }
 
   const availableMembers=rows.filter(row=>onlineUsers.has(row.uid)).map(row=>row.uid);
-  console.log("Available Members for userId:",userId,availableMembers);
   for(const mid of availableMembers){
     const sockets= onlineUsers.get(mid);
     if(!sockets) continue;
-    console.log("Notifying presence change to memberId:",mid.uid,"Online:",online);
     for(const socket of sockets){
         if(socket.readyState===WebSocket.OPEN){
             socket.send(JSON.stringify({

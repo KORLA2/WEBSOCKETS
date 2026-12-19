@@ -136,113 +136,18 @@ return res.status(500).json({
     }
 }
 
-export const getConversationById:RequestHandler = async (req,res) => {
+export const getConversationById:RequestHandler=async(req,res)=>{
+    try{
     const {id}=req.params;
-try{
 
-  if(!req.user){
-     return res.status(401).json({
-        "message":"You are not autohrized to access this page"
-     })
-  }
-  const {userId}=req.user
-
-   const {rowCount} = await pool.query(
-      `
-      SELECT 1
-      FROM conversationmembers
-      WHERE conversationid = $1
-        AND uid = $2
-      `,
-      [id,userId]
-    );
-
-    if (rowCount === 0) {
-      return res.status(403).json({
-        message: "You are not authorized to access this page",
-      });
-    }
-
-    const {rowCount:rc, rows:[member]}= await pool.query<{deletedat: Date | null}>(`
-      select deletedat from conversationmembers where conversationid=$1 and
-      uid=$2
-      `,[id,req.user.userId])
-    
-      if(!rc){
-        return res.status(403).json({
-          message:"You are not authorized to access this conversation "
-        })
-      }
-
-
-  const [messagesResult, readStatesResult, conversationResult] = await Promise.all([ pool.query(
-        `
- WITH  mymessages AS( 
-           SELECT
-            m.id AS id,
-            m.cid AS "conversationId",
-            m.body,
-            m.attachment_url as "attachment",
-            m.attachment_type as "type",
-            m.attachment_name as "attachName",
-            m.senderid AS "senderId",
-            m.createdat AS "createdAt",
-            u.name AS "senderName",
-            u.image AS "senderAvatar",
-           (m.senderid = $2) AS "isMine"
-
-        FROM messages m
-
-        JOIN users u
-            ON u.id = m.senderid
-              
-        WHERE m.cid = $1
-        AND NOT EXISTS (
-            SELECT 1
-            FROM deletedmessages dm
-            WHERE dm.mid = m.id and dm.uid = $2
-        )
-        AND m.createdat> COALESCE($3, '1970-01-01'::timestamp)
-            
-       ),
-
-    reactionsCount AS (
-        select 
-        r.mid,
-        count(*) as count,
-        BOOL_OR(r.uid=$2) as "reactedByMe",
-        r.emoji 
-        from reactions r
-        join mymessages mm 
-        on mm.id=r.mid
-        group by r.mid,r.emoji
-    ),
-
-    myreactions AS(
-       select rc.mid, jsonb_agg(
-         jsonb_build_object(
-            'emoji',rc.emoji,
-            'count',rc.count,
-            'reactedByMe',rc."reactedByMe"
-         )
-       ) as reactions
-       from  reactionsCount rc
-       group by rc.mid
-  )
-
-    select mm.*, COALESCE(mr.reactions, '[]'::jsonb) as reactions
-    from mymessages mm
-    left join myreactions mr on mr.mid=mm.id
-     ORDER BY
-     mm."createdAt", 
-     mm.id 
-
-    
-        `,
-        [id, userId,member?.deletedat]
-      ),
-
-       pool.query(
+        if(!req.user){
+            return res.status(401).json({
+                message:"You are not authorized to access this page"
+            })
+        }
+          const {userId}=req.user;
+     const [readStatesResult,conversationResult]=await Promise.all([
+         pool.query(
         `
         SELECT
             cm.uid AS "userId",
@@ -297,13 +202,144 @@ try{
   `,
   [id, userId]
 )
+     ]);
+
+     return res.status(200).json({
+          readStates: readStatesResult.rows,
+         conversation:conversationResult.rows[0]
+     })
+    }
+
+    catch(err){
+        console.error(err);
+        return res.status(500).json({
+            message: "An error occurred while fetching the conversation"
+        });
+    }
+}
+
+export const getConversationMessagesById:RequestHandler = async (req,res) => {
+    const {id}=req.params;
+    const {createdAt,id:cursorId}=req.query;
+try{
+
+  if(!req.user){
+     return res.status(401).json({
+        "message":"You are not autohrized to access this page"
+     })
+  }
+  const {userId}=req.user
+
+   const {rowCount} = await pool.query(
+      `
+      SELECT 1
+      FROM conversationmembers
+      WHERE conversationid = $1
+        AND uid = $2
+      `,
+      [id,userId]
+    );
+
+    if (rowCount === 0) {
+      return res.status(403).json({
+        message: "You are not authorized to access this page",
+      });
+    }
+
+    const {rowCount:rc, rows:[member]}= await pool.query<{deletedat: Date | null}>(`
+      select deletedat from conversationmembers where conversationid=$1 and
+      uid=$2
+      `,[id,req.user.userId])
     
-    ])
+      if(!rc){
+        return res.status(403).json({
+          message:"You are not authorized to access this conversation "
+        })
+      }
+
+
+  const {rows:messagesResult} = await  pool.query(
+        `
+ WITH  mymessages AS( 
+           SELECT
+            m.id AS id,
+            m.cid AS "conversationId",
+            m.body,
+            m.attachment_url as "attachment",
+            m.attachment_type as "type",
+            m.attachment_name as "attachName",
+            m.senderid AS "senderId",
+            m.createdat AS "createdAt",
+            u.name AS "senderName",
+            u.image AS "senderAvatar",
+           (m.senderid = $2) AS "isMine"
+
+        FROM messages m
+
+        JOIN users u
+            ON u.id = m.senderid
+              
+        WHERE m.cid = $1
+        AND NOT EXISTS (
+            SELECT 1
+            FROM deletedmessages dm
+            WHERE dm.mid = m.id and dm.uid = $2
+        )
+        AND m.createdat> COALESCE($3, '1970-01-01'::timestamp)
+            
+       ),
+
+    reactionsCount AS (
+        select 
+        r.mid,
+        count(*) as count,
+        BOOL_OR(r.uid=$2) as "reactedByMe",
+        r.emoji 
+        from reactions r
+        join mymessages mm 
+        on mm.id=r.mid
+        group by r.mid,r.emoji
+    ),
+
+    myreactions AS(
+       select rc.mid, jsonb_agg(
+         jsonb_build_object(
+            'emoji',rc.emoji,
+            'count',rc.count,
+            'reactedByMe',rc."reactedByMe"
+         )
+       ) as reactions
+       from  reactionsCount rc
+       group by rc.mid
+  )
+
+  select * from (
+    select  mm.*, COALESCE(mr.reactions, '[]'::jsonb) as reactions
+    from mymessages mm
+    left join myreactions mr on mr.mid=mm.id
+       WHERE (
+        $4::timestamptz IS NULL
+        OR (mm."createdAt", mm.id) <
+           ($4::timestamptz, $5::uuid)
+    )
+    ORDER BY
+    mm."createdAt" desc, 
+    mm.id desc
+    limit 10
+    
+    ) order by "createdAt" asc
+        `,
+        [id, userId,member?.deletedat,createdAt,cursorId]
+  )
+  console.log("Fetched Messages:",messagesResult.length)
+  const oldMessage=messagesResult[0];
     return res.status(200).json({
       
-      messages: messagesResult.rows,
-      readStates: readStatesResult.rows,
-      conversation:conversationResult.rows[0]
+      messages: messagesResult,
+      nextCursor:messagesResult.length===10? {
+        createdAt: oldMessage?.createdAt,
+        id: oldMessage?.id
+      }:null,
     });
 }
 catch(err){

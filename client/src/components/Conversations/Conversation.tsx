@@ -7,16 +7,21 @@ import { useOtherUser } from "../../hooks/useOtherUser";
 import useConversation from "../../hooks/useConversation";
 import { CurrentConversationProvider } from "../../helpers/contexts/CurrentConversationContext";
 import { useMessages } from "../../hooks/useMessages";
+import { useConvById } from "../../hooks/useConvById";
 type Params={
   id: string | undefined
 }
 
 const Conversation = ({id}: Params) => {
-  const {data, isLoading,isError}=useMessages(id);
-  const {conversation,messages,readStates,TypingUsers}=data??{};
-  if(isLoading) 
+  const {data, isLoading,isError,fetchNextPage,hasNextPage,isFetchingNextPage}=useMessages(id);
+  const {pages,TypingUsers}=data??{};
+  const messages=pages?.slice().reverse().flatMap(page=>page.messages)??[];
+  const {data:convData,isLoading:isConvLoading,isError:isConvError}=useConvById(id);
+  const {conversation,readStates}=convData??{};
+  console.log("Getting Cursor Value",pages)
+  if(isLoading || isConvLoading) 
     return <p>Loading....</p>
-  if(isError){
+  if(isError || isConvError){
     return (
         <div className="h-full flex items-center justify-center">
         <p className="text-sm text-red-500">
@@ -29,7 +34,10 @@ const Conversation = ({id}: Params) => {
   return (
     <div  className="flex lg: h-full w-full bg-orange-200 ">
       <div className="h-full flex w-full flex-col">
-        <CurrentConversationProvider value={{currentConversation: {messages,readStates,conversation,TypingUsers}}}>
+        <CurrentConversationProvider value={{currentConversation:
+           {
+            messages,readStates,conversation,TypingUsers,fetchNextPage,hasNextPage,isFetchingNextPage
+           }}}>
           <Header/>
           <Body id={id} />
           <Form/>

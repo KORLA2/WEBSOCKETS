@@ -1,18 +1,25 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiPrivate } from "../api/api";
 
   
-  const fetchConversation=async(id:string | undefined)=>{
-    const res=await apiPrivate.get(`/conversations/${id}/messages`);
+  const fetchConversation=async(id:string | undefined,cursor:{createdAt?: string; id?: string})=>{
+    const res=await apiPrivate.get(`/conversations/${id}/messages`,{
+      params:{
+        createdAt:cursor?.createdAt,
+        id:cursor?.id
+      }
+    });
     return res.data;
   }
 export const useMessages=(id)=>{
 
 
- return  useQuery({
-    queryKey:["conversation",id],
-    queryFn:()=>fetchConversation(id),
-    enabled:!!id,
+ return  useInfiniteQuery({
+    queryKey:["messages",id],
+    queryFn:({pageParam})=>fetchConversation(id,pageParam),
+    initialPageParam:null,
+    getNextPageParam:(lastPage)=>lastPage?.nextCursor??null,
+
   });
 
 }

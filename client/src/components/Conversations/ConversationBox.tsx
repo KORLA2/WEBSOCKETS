@@ -11,6 +11,7 @@ import { FiDelete } from 'react-icons/fi';
 import { RiDeleteBin5Fill } from 'react-icons/ri';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiPrivate } from '../../api/api';
+import { useAvailable } from '../../hooks/useAvailable';
 
 type ConversationProps={
     data:ConversationListItem,
@@ -71,7 +72,11 @@ let  slicedFriends,membersWithMe;
   ]
   slicedFriends=membersWithMe.slice(0,3);
 }
-const Status=members?.[0].online;
+
+const {data:available}=useAvailable();
+
+const availableMembers:string[]=available?.availableMembers;
+const Status=members&&availableMembers?.includes(members[0].id);
 const friendImage=members?.[0].image;
   return (
     

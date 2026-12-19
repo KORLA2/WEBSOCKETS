@@ -33,8 +33,8 @@ const AuthWebSocket=(ws:WebSocket,req:http.IncomingMessage):string|JwtPayload=>{
 
 
 wss.on('connection',async(ws,req)=>{
-    console.log("Connected");
-console.log("Websocket is ",ws)
+
+    
 
     // Authenticating WebSocket 
 const decoded= AuthWebSocket(ws,req)
@@ -56,37 +56,16 @@ const decoded= AuthWebSocket(ws,req)
        if(becameOnline)
          await notifyPresenceChange(userId,true);
 
-
         ws.on('message',async(data)=>{
             
             const {cid,event,type}=JSON.parse(data.toString())
-            let  sockets=presenceRooms.get(cid);
+           
 
             try{
                 const {members,avatar:[img]}= await getConversationMembers(cid,userId);
                 if(!members) return ;
-                if(type=='subscribe_presence'){
-                    
-                    if(!sockets){
-                        sockets= new Set<WebSocket>();
-                        presenceRooms.set(cid,sockets);  
-                    }
-                    sockets.add(ws);
-                ws.presenceConversationId=cid;
-              }      
-
-            else if (type=='unsubscribe_presence'){
-
-                    sockets?.delete(ws);
-                    if(sockets?.size==0){
-                        presenceRooms.delete(cid);
-                    }
-                      if (ws.presenceConversationId === cid) {
-                            ws.presenceConversationId = undefined;
-                        }
-
-              }
-           else{
+                
+           
                 const image=img.image
                 console.log("Image is ", ) 
              for(const member of members){
@@ -104,7 +83,7 @@ const decoded= AuthWebSocket(ws,req)
                     }))  
                }
              }
-            }
+            
 
             }
             catch(error){
@@ -123,14 +102,6 @@ const decoded= AuthWebSocket(ws,req)
                 onlineUsers.delete(userId);
                 await notifyPresenceChange(userId,false);
             }
-            let  sockets=presenceRooms.get(ws.presenceConversationId);
-            if(!sockets) return ;
-           
-                    sockets?.delete(ws);
-                    if(sockets?.size==0){
-                        presenceRooms.delete(ws.presenceConversationId);
-                    }
-               ws.presenceConversationId = undefined;
    
         })
     

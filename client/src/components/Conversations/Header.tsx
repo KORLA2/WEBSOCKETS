@@ -67,7 +67,7 @@ const mutation=useMutation({mutationFn:async()=>{
 onSuccess:(data)=>{
   console.log(data,"Successfully Deleted");
   queryClient.invalidateQueries({queryKey:["conv"]});
-  queryClient.invalidateQueries({queryKey:["conversation",""+conversationId]});
+  queryClient.invalidateQueries({queryKey:["messages",""+conversationId]});
 
   navigate("/conversations");
 },
@@ -78,31 +78,7 @@ onError:(err)=>{
 }
 )
 
-useEffect(()=>{
-if(!ws||ws.readyState!==WebSocket.OPEN) return;
-queryClient.invalidateQueries({queryKey:["available",conversationId]})
-ws.send(JSON.stringify({
 
-  type:'subscribe_presence',
-  cid:conversationId,
-}))
-
-return ()=>{
-if(ws.readyState===WebSocket.OPEN){
-ws.send(JSON.stringify({
-  type:'unsubscribe_presence',
-  cid:conversationId,
-
-}))
-}
-
-
-}
-
-},[ws,conversationId])
-
-
-console.log(IsOpen,"Is Open");
 
 const handleDeleteConversation=async()=>{
     mutation.mutate(); 

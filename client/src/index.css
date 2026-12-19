@@ -18,6 +18,14 @@ html,body,#root{
   height:10px;
 }
 
+
+.custom-scrollbar-1::-webkit-scrollbar {
+  width: 15px;
+}
+
+.custom-scrollbar-1::-webkit-scrollbar-track {
+  background: white;
+}
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }

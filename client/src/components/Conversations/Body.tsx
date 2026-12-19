@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import EmptyState from '../Users/EmptyState';
 import type { Message } from '../../types/Message';
 import MessageBox from './MessageBox';
@@ -20,18 +20,18 @@ const Body = ({id}:{id:string}) => {
 
  const {conversationId}=useConversation();
  const bottomRef=useRef<HTMLDivElement>(null);
- const {data,isError,isLoading,isSuccess}=useMessages(id)
-const navigate=useNavigate();
-console.log("Data is :",data)
- const {messages,readStates}=data;
- console.log(messages,readStates)
-const seenMsgId=messages.findLast(message=>message.isMine)?.id
  const {currentConversation}=useCurrentConversation();
- const previousLengthRef = useRef(0);
- const {isgroup}=currentConversation??{};
-const queryClient=useQueryClient();
+ const chatContainerRef=useRef<HTMLDivElement>(null);
+ const previousScrollRef = useRef<{
+  height: number;
+  top: number;
+} | null>(null);
+ const {messages,readStates,conversation:{isgroup},fetchNextPage,hasNextPage,isFetchingNextPage}=currentConversation??{};
+ console.log(messages,readStates)
+const seenMsgId=messages?.findLast(message=>message.isMine)?.id
+ const lastMsgRef = useRef(null);
  const mutation= useMutation({mutationFn:async()=>{
-    const res= await apiPrivate.patch(`/conversations/seen/`,{
+    const res= await apiPrivate.patch(`/conversations/seen/`,{ 
       cid:conversationId
     });
     return res.data;
@@ -48,30 +48,43 @@ const queryClient=useQueryClient();
 
 })
 
-useEffect(() => {
-  if (isSuccess && data?.conversationHidden === true) {
-    navigate("/conversations", { replace: true });
-  }
-}, [isSuccess, data?.conversationHidden, navigate]);
 
+useLayoutEffect(() => {
+  const previous = previousScrollRef.current;
+  const container = chatContainerRef.current;
+
+  if (!previous || !container || isFetchingNextPage) {
+    return;
+  }
+
+  container.scrollTop =
+    previous.top +
+    (container.scrollHeight - previous.height);
+
+  previousScrollRef.current = null;
+
+}, [messages, isFetchingNextPage]);
 
 useEffect(()=>{
 
   if(!conversationId|| messages.length==0) return ;
 
-  const previousLength = previousLengthRef.current;
+  const lastMessage=messages.at(-1);
+  if(!lastMessage) return;
+
+  const lastMsgId = lastMsgRef.current;
   // Only scroll when number of messages increased
-  if (messages.length > previousLength) {
+  if (lastMsgId!== lastMessage.id) {
     bottomRef.current?.scrollIntoView({
       behavior: "smooth",
     });
   }
-  previousLengthRef.current = messages.length;
 
- const lastMessage=messages.at(-1);
-  if(!lastMessage.isMine)
+  lastMsgRef.current = lastMessage.id;
+
+  if(lastMsgId!== lastMessage.id && !lastMessage.isMine)
   mutation.mutate();
-},[conversationId,messages.length])
+},[conversationId,messages?.length])
 
   if(messages?.length==0)
   return (
@@ -79,9 +92,28 @@ useEffect(()=>{
     <EmptyState message="Dont Feel Shy‼️ Chat No Problem 😉"/>
   </div>
   )
+ const handleScroll=(e:React.UIEvent<HTMLDivElement, UIEvent>)=>{
+  const container=e.currentTarget;
+  if(container.scrollTop<100&&hasNextPage&&!isFetchingNextPage){
+
+    previousScrollRef.current = {
+      height: container.scrollHeight,
+      top: container.scrollTop
+    };
+
+    fetchNextPage();
+  }
+ }
 
   return (
-    <div className="h-full overflow-y-auto px-6 relative flex-1  ">
+    <div onScroll={handleScroll}   ref={chatContainerRef} className="h-full overflow-y-auto  custom-scrollbar-1 custom-scrollbar px-6 relative flex-1  ">
+      {
+        isFetchingNextPage&&(
+            <div className="  flex justify-center items-center py-2">
+              <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          )
+      }
       {
         messages?.map((message,i)=>(
           <MessageBox key={message.id} readStates={readStates} isgroup={isgroup} showSeen={seenMsgId==message.id} message={message}/>

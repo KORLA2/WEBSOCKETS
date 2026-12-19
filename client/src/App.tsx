@@ -112,16 +112,18 @@ useEffect(()=>{
            break ;
 
           case "send":{
-                  console.log("EVENT SENT",data);
 
-             queryClient.setQueryData<ConversationData>(["conversation",data.message.conversationId],
+             queryClient.setQueryData<ConversationData>(["messages",data.message.conversationId],
                (old)=>{if(!old)return ;
             return {
               ...old,
-               messages:[
-                  ...old.messages,
-                  data.message,
-               ]
+              pages:old.pages.map((page,idx)=>{
+               if(idx==0)return {
+                  ...page,
+                  messages:[...page.messages,data.message]
+               }
+               return page;
+              })
             }
          })
 
@@ -156,45 +158,50 @@ useEffect(()=>{
           }
           break;
         case "reaction":{
-            queryClient.setQueryData(["conversation",data.cid],(old)=>{
+            queryClient.setQueryData(["messages",data.cid],(old)=>{
                 if(!old) return ;
                 return {
                   ...old,
-                  messages:old.messages.map(message=>{
+                  pages:old.pages.map(page=>{
+                        return {
+                            ...page,
+                            messages:page.messages.map(message=>{
+                              if(message.id!==data.reaction.mid) return message;
+                                 let reactions=message.reactions??[];
 
-                        if(message.id!==data.reaction.mid) return message;
-                        let reactions=message.reactions??[];
+                                 if(data.reaction.action=="added"){
+                                    reactions=changeReactionCount(
+                                       reactions,
+                                       data.reaction.newEmoji,
+                                       1
+                                    );
+                                 }
+                                 else if(data.reaction.action=="changed"){
+                                       reactions=changeReactionCount(reactions,data.reaction.oldEmoji,-1);
+                                       reactions=changeReactionCount(reactions,data.reaction.newEmoji,1);
 
-                           if(data.reaction.action=="added"){
-                              reactions=changeReactionCount(
-                                 reactions,
-                                 data.reaction.newEmoji,
-                                 1
-                              );
-                           }
-                           else if(data.reaction.action=="changed"){
-                                 reactions=changeReactionCount(reactions,data.reaction.oldEmoji,-1);
-                                 reactions=changeReactionCount(reactions,data.reaction.newEmoji,1);
+                                 }
 
-                           }
+                                 else if(data.reaction.action=="removed"){
+                                    reactions=changeReactionCount(reactions,data.reaction.oldEmoji,-1);
+                                 }
 
-                           else if(data.reaction.action=="removed"){
-                              reactions=changeReactionCount(reactions,data.reaction.oldEmoji,-1);
-                           }
+                              if(data.reaction.uid==user.userId){
+                                 reactions=reactions.map(reaction=>({
+                                    ...reaction,
+                                       reactedByMe:data.reaction.action!=='removed'&&data.reaction.newEmoji==reaction.emoji 
+                                 }))
+                              }
 
-                         if(data.reaction.uid==user.userId){
-                           reactions=reactions.map(reaction=>({
-                              ...reaction,
-                                 reactedByMe:data.reaction.action!=='removed'&&data.reaction.newEmoji==reaction.emoji 
-                           }))
-                         }
-
-                           return {
-                              ...message,
-                              reactions,
-                           }
-
+                                 return {
+                                    ...message,
+                                    reactions,
+                                 }
+                                 })  
+                              }
                   })
+
+
                 }
             })
         }
@@ -202,7 +209,7 @@ useEffect(()=>{
 
         case 'typing:start':{
          console.log("Typing");
-           queryClient.setQueryData(["conversation",data.cid],(old)=>{
+           queryClient.setQueryData(["messages",data.cid],(old)=>{
                if(!old) return;
                return {
                      ...old,
@@ -213,7 +220,7 @@ useEffect(()=>{
         break;
         case 'typing:stop':{
          console.log("Typing stopped");
-             queryClient.setQueryData(["conversation",data.cid],(old)=>{
+             queryClient.setQueryData(["messages",data.cid],(old)=>{
                   if(!old) return;
                   return{
                      ...old,
@@ -225,26 +232,7 @@ useEffect(()=>{
 
         case 'presence_change':{
          console.log('Presence change event triggered');
-         queryClient.setQueryData(['conv'],(old)=>{
-
-            if(!old) return ;
-
-            return {
-               myconversations:old.myconversations.map(conv=>(
-                  {
-                     ...conv,
-                     members:conv.members.map(member=>
-                        member.id==data.userId
-                        ?{
-                           ...member,
-                           online:data.online
-                        } :member
-                     )
-                  }
-               ))
-            }
-
-         })
+         
 
 queryClient.setQueryData(["available"], (old) => {
   if (!old) {
